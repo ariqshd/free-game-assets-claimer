@@ -5864,12 +5864,14 @@ describe('list-only mode', () => {
   function storeRunner(keep: 'epic' | 'steam' | 'gog' | 'indiegala' | 'prime') {
     const runner = Object.create(background);
     runner.fetchStore = (input: RequestInfo | URL, init?: RequestInit) => fetchWithRetry(input, init, []);
-    const checks: Record<typeof keep, string[]> = {
+    const checks: Record<typeof keep | 'fab' | 'unity', string[]> = {
       epic: ['getEpicGamesList'],
       steam: ['getSteamGamesList'],
       gog: ['checkGog'],
       indiegala: ['getIndieGalaGamesList', 'checkIndieGalaWheel'],
       prime: ['checkPrimeGaming'],
+      fab: ['getFabGamesList'],
+      unity: ['getUnityGamesList'],
     };
     for (const [store, methods] of Object.entries(checks)) {
       if (store !== keep) methods.forEach((method) => { runner[method] = async () => {}; });

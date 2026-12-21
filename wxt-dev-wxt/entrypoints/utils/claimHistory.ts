@@ -1,5 +1,6 @@
 import {Platforms} from "@/entrypoints/enums/platforms.ts";
 import {FreeGame} from "@/entrypoints/types/freeGame.ts";
+import {unityAssetId} from "@/entrypoints/utils/unityAssets.ts";
 
 // The Claimed tab's list (#148): every claim a tab confirmed, newest first. Background-only writes.
 export const CLAIM_HISTORY_KEY = "claimHistory";
@@ -65,14 +66,19 @@ function comparableTitle(title: string): string {
 }
 
 // By title, else by the tab's address: a Prime Gaming offer page's heading can differ from the list's title.
+// Unity last: its claim tab lands on the slug page (/packages/tools/x-<id>) while the list stores
+// /packages/package/<id>, so the id in the address is what names the game.
 export function findClaimedGame(games: readonly FreeGame[], claim: ClaimConfirmed, url: string | undefined): FreeGame | null {
     const ofPlatform = games.filter((game) => game.platform === claim.platform);
     const title = claim.title ? comparableTitle(claim.title) : null;
     const byTitle = title ? ofPlatform.find((game) => comparableTitle(game.title) === title) : undefined;
     if (byTitle) return byTitle;
     const page = url ? pageIdentity(url) : null;
-    if (!page) return null;
-    return ofPlatform.find((game) => pageIdentity(game.link) === page) ?? null;
+    const byPage = page ? ofPlatform.find((game) => pageIdentity(game.link) === page) : undefined;
+    if (byPage) return byPage;
+    const id = unityAssetId(url ?? "");
+    if (id) return ofPlatform.find((game) => unityAssetId(game.link) === id) ?? null;
+    return null;
 }
 
 export function claimRecord(claim: ClaimConfirmed, game: FreeGame | null, now: Date): ClaimRecord | null {

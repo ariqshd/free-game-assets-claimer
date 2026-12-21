@@ -4,6 +4,8 @@ import { parse } from "node-html-parser";
 import { parseFreeBlade, readableFabOffer } from "@/entrypoints/utils/fabAssets.ts";
 import { parseUnityFreeCards, unityAssetId } from "@/entrypoints/utils/unityAssets.ts";
 import { readUnityLoginState } from "@/entrypoints/utils/loginState.ts";
+import { findClaimedGame } from "@/entrypoints/utils/claimHistory.ts";
+import { Platforms } from "@/entrypoints/enums/platforms.ts";
 
 // Shapes read off the live stores (Dec 2026): Fab's blade is one JSON object whose
 // top-level isLimitedFreeContent flags the whole batch; Unity's top-free page still serves
@@ -87,6 +89,18 @@ describe("readUnityLoginState", () => {
         expect(readUnityLoginState('{"username":"someone","x":1}')).toBe(true);
         expect(readUnityLoginState('{"username":"","x":1}')).toBe(false);
         expect(readUnityLoginState("<html>no blob</html>")).toBeNull();
+    });
+});
+
+describe("findClaimedGame", () => {
+    const listed = [{ title: "Vegetation Spawner", platform: Platforms.Unity, link: "https://assetstore.unity.com/packages/package/177192", img: "" }];
+
+    it("matches a Unity claim tab's slug address by the id both forms carry", () => {
+        const claim = { platform: Platforms.Unity };
+        const slugUrl = "https://assetstore.unity.com/packages/tools/terrain/vegetation-spawner-free-automatic-tree-grass-placement-177192";
+        expect(findClaimedGame(listed, claim, slugUrl)?.title).toBe("Vegetation Spawner");
+        expect(findClaimedGame(listed, claim, "https://assetstore.unity.com/packages/package/177192")?.title).toBe("Vegetation Spawner");
+        expect(findClaimedGame(listed, claim, "https://assetstore.unity.com/packages/tools/other-thing-999999")).toBeNull();
     });
 });
 
