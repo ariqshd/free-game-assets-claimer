@@ -72,6 +72,8 @@ export const HEALTH_KEYS: Record<Platforms, string> = {
     [Platforms.GOG]: "gogHealth",
     [Platforms.IndieGala]: "indieGalaHealth",
     [Platforms.PrimeGaming]: "primeGamingHealth",
+    [Platforms.Fab]: "fabHealth",
+    [Platforms.Unity]: "unityHealth",
 };
 
 export function healthKey(platform: Platforms, stage: HealthStage = "check"): string {

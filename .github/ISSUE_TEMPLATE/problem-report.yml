@@ -1,0 +1,82 @@
+# Opened from the extension's popup ("Report this problem" on a store warning,
+# or "Report a problem" in the footer). On Chrome it fills in `store` and
+# `diagnostics` through the URL; on Firefox it copies the diagnostics to the
+# clipboard and leaves `diagnostics` empty, so its required check makes the user
+# paste them. Keep those field ids in sync with
+# wxt-dev-wxt/entrypoints/utils/problemReport.ts.
+name: Problem report
+description: Something doesn't work, such as a store, a claim or the popup.
+labels: ["problem-report"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Thanks for reporting. A report sent from the extension itself is the quickest to fix: open its
+        popup and press **Report this problem** on the store's warning, or **Report a problem** at the
+        bottom. On Chrome that fills in the store and the diagnostics below; on Firefox it copies the
+        diagnostics for you to paste.
+  - type: markdown
+    attributes:
+      value: >-
+        Someone may reply to your report telling you to run a command or download a fix. Don't. Free Game
+        Claimer never needs you to run anything in PowerShell, Terminal or the Run box, so a comment that
+        asks you to is a scam.
+  - type: input
+    id: store
+    attributes:
+      label: Store
+      description: Epic Games, Steam, GOG, IndieGala, Prime Gaming, or "popup" / "other".
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you expected, and what happened instead.
+      placeholder: This week's free game on Epic wasn't claimed, and the popup shows "⚠ Store changed".
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: >-
+        What you did, and what you saw at each step. Pressing **Claim now** in the popup usually
+        makes it happen again.
+      placeholder: |
+        1. Opened the popup and pressed "Claim now"
+        2. An Epic tab opened and showed ...
+        3. The tab closed by itself and the warning came back
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Sometimes
+        - Once so far
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: >-
+        If a store tab opens, a screenshot of what it shows helps most: click the tab before it closes
+        by itself. Drag the image here, and cover your account name if it's on screen.
+  - type: input
+    id: country
+    attributes:
+      label: Country (optional)
+      description: Some store pages differ by country, such as age checks and which games are free.
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: >-
+        Filled in when you report from the extension's popup on Chrome. On Firefox the popup copied them:
+        paste them here. They hold the version, browser, schedule, each store's settings, login status
+        and last error, this week's free games and whether each was claimed, and what the extension did
+        lately. No account names, passwords or codes.
+        Reporting from GitHub directly? Use the popup's "Report a problem" link at the bottom instead,
+        or write your browser and the extension's version here.
+      placeholder: The popup copied the details to your clipboard. Paste them here (Ctrl+V, or Cmd+V on a Mac).
+      render: text
+    validations:
+      required: true

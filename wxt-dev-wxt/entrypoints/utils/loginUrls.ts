@@ -9,6 +9,10 @@ export const EPIC_LOGIN_URL = "https://www.epicgames.com/id/login?redirectUrl=ht
 export const STEAM_LOGIN_URL = "https://store.steampowered.com/login/";
 export const GOG_LOGIN_URL = "https://www.gog.com/en";
 export const INDIEGALA_LOGIN_URL = "https://www.indiegala.com/login";
+// Fab's sign-in lives on the store itself; a signed-in visit is what its content script records.
+export const FAB_LOGIN_URL = "https://www.fab.com/";
+// Unity's storefront sign-in goes through id.unity.com and back to the store.
+export const UNITY_LOGIN_URL = "https://id.unity.com/";
 
 // On the user's own Luna site once a check found it: a .com page can't see a
 // session on e.g. amazon.de, and Amazon's redirect there isn't consistent.
@@ -28,5 +32,9 @@ export function storeLoginUrl(platform: Platforms, primeRegionalHost: unknown): 
             return INDIEGALA_LOGIN_URL;
         case Platforms.PrimeGaming:
             return primeGamingLoginUrl(primeRegionalHost);
+        case Platforms.Fab:
+            return FAB_LOGIN_URL;
+        case Platforms.Unity:
+            return UNITY_LOGIN_URL;
     }
 }

@@ -8,6 +8,8 @@ export const ALL_PLATFORMS: Platforms[] = [
     Platforms.Steam,
     Platforms.GOG,
     Platforms.IndieGala,
+    Platforms.Fab,
+    Platforms.Unity,
 ];
 
 // For display only: the Platforms values are stored and matched against game.platform.

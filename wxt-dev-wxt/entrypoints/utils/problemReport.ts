@@ -43,6 +43,8 @@ const STORE_TOGGLES: Record<Platforms, string> = {
     [Platforms.GOG]: "gogCheck",
     [Platforms.IndieGala]: "indieGalaCheck",
     [Platforms.PrimeGaming]: "primeGamingCheck",
+    [Platforms.Fab]: "fabCheck",
+    [Platforms.Unity]: "unityCheck",
 };
 
 const STORE_GAMES: Record<Platforms, { games: string; attempts?: string }> = {
@@ -51,6 +53,8 @@ const STORE_GAMES: Record<Platforms, { games: string; attempts?: string }> = {
     [Platforms.GOG]: { games: "gogGames" },
     [Platforms.IndieGala]: { games: "indieGalaGames", attempts: "indieGalaClaimAttempts" },
     [Platforms.PrimeGaming]: { games: "primeGamingGames", attempts: "primeGamingClaimAttempts" },
+    [Platforms.Fab]: { games: "fabGames", attempts: "fabClaimAttempts" },
+    [Platforms.Unity]: { games: "unityGames", attempts: "unityClaimAttempts" },
 };
 
 // GitHub refuses a new-issue URL much past 8 KB, and one store message (an

@@ -7,13 +7,15 @@ import { AccessGroup } from './optionalAccess';
 describe('resolvePlatformToggles', () => {
   // A fresh install has written none of these keys, and the fetchers' own `= true` defaults don't fire
   // for a raw `null`. GOG is opt-in, so granting gog.com for GOG-linked Prime offers doesn't switch it on.
-  it('treats Steam and Epic as enabled by default (unset) but GOG, IndieGala and Prime Gaming as disabled', () => {
+  it('treats Steam and Epic as enabled by default (unset) but GOG, IndieGala, Prime Gaming, Fab and Unity as disabled', () => {
     expect(resolvePlatformToggles({})).toEqual({
       claimSteam: true,
       claimEpic: true,
       claimGog: false,
       claimIndieGala: false,
       claimPrimeGaming: false,
+      claimFab: false,
+      claimUnity: false,
     });
   });
 
@@ -23,11 +25,13 @@ describe('resolvePlatformToggles', () => {
     expect(result.claimEpic).toBe(false);
   });
 
-  it('respects an explicit true for GOG, IndieGala and Prime Gaming', () => {
-    const result = resolvePlatformToggles({ gogCheck: true, indieGalaCheck: true, primeGamingCheck: true });
+  it('respects an explicit true for GOG, IndieGala, Prime Gaming, Fab and Unity', () => {
+    const result = resolvePlatformToggles({ gogCheck: true, indieGalaCheck: true, primeGamingCheck: true, fabCheck: true, unityCheck: true });
     expect(result.claimGog).toBe(true);
     expect(result.claimIndieGala).toBe(true);
     expect(result.claimPrimeGaming).toBe(true);
+    expect(result.claimFab).toBe(true);
+    expect(result.claimUnity).toBe(true);
   });
 
   it('respects an explicit false for IndieGala and Prime Gaming', () => {

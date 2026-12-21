@@ -4,6 +4,12 @@
 
 A browser extension that claims free games from the Epic Games Store, Steam, GOG, IndieGala and Prime Gaming. It checks the stores on a schedule and adds new free games to the accounts you are signed in to.
 
+> **This fork** adds two asset stores: **Epic Fab** (fab.com) and the **Unity Asset Store**.
+> - **Fab, permanently free assets**: fully automatic — the store's own `/i/` API adds them to your library.
+> - **Fab, limited-time free** (the rotating −100% batch): listed and opened for you, but the checkout frame inside Epic's payment page needs you to click through once; the claim is then marked done.
+> - **Unity, top free assets**: fully automatic — the storefront's `addToDownload` GraphQL mutation with your session's CSRF cookie.
+> Turn each on in Settings (they ask for the store's site access). Automation is against both stores' terms — use with your own account and at your own pace, same as the upstream extension's stance.
+
 [Chrome Web Store](https://chromewebstore.google.com/detail/free-game-claimer-for-ste/mndghaafpgiinfecbbbcppppiblmjepk?utm_source=epic-free-games-claim-readme) · [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/free-game-claime-steam-epic/?utm_source=epic-free-games-claim-readme)
 
 On a phone? On Android it runs in Firefox for Android: install it from the same Firefox Add-ons page (version 4.2.0 and later). There's no version for Chrome on Android or for iPhone.

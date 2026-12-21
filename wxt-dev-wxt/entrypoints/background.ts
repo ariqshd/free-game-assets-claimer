@@ -20,6 +20,25 @@ import {
   parseSteamFreeLicenseOutcome,
   SteamFreeLicenseOutcome,
 } from "@/entrypoints/utils/steamFreeLicense.ts";
+import {
+  fabListingUid,
+  FabClaimOutcome,
+  FAB_CLAIM_ATTEMPTS_KEY,
+  FAB_CLAIMED_KEY,
+  FAB_LISTING_URL,
+  fetchFabFreeContentBackground,
+  parseFabClaimOutcome,
+  withFabClaimStatus,
+} from "@/entrypoints/utils/fabAssets.ts";
+import {
+  fetchUnityFreeAssets,
+  parseUnityClaimOutcome,
+  UNITY_CLAIM_ATTEMPTS_KEY,
+  UNITY_CLAIMED_KEY,
+  UNITY_TOP_FREE_URL,
+  unityAssetId,
+  UnityClaimOutcome,
+} from "@/entrypoints/utils/unityAssets.ts";
 import {isSteamAgeCheckPage, parseSteamAgeCheckOutcome, passAgeCheckInMainWorld, SteamAgeCheckOutcome} from "@/entrypoints/utils/steamAgeCheck.ts";
 import {GOG_HOME_URL, fetchGiveaway} from "@/entrypoints/utils/gogGiveaway.ts";
 
@@ -557,11 +576,11 @@ export const background = {
   // In list-only mode no store claims (no claim tab, wheel spin or Prime Gaming
   // code); login state, health and the log are as on any run.
   async runFreeGamesChecks(force: boolean = false) {
-    const { steamCheck, epicCheck, gogCheck, indieGalaCheck, primeGamingCheck, indieGalaWheelCheck, [LIST_ONLY_KEY]: listOnly } =
+    const { steamCheck, epicCheck, gogCheck, indieGalaCheck, primeGamingCheck, fabCheck, unityCheck, indieGalaWheelCheck, [LIST_ONLY_KEY]: listOnly } =
         await getStorageItems([
-          "steamCheck", "epicCheck", "gogCheck", "indieGalaCheck", "primeGamingCheck", "indieGalaWheelCheck", LIST_ONLY_KEY,
+          "steamCheck", "epicCheck", "gogCheck", "indieGalaCheck", "primeGamingCheck", "fabCheck", "unityCheck", "indieGalaWheelCheck", LIST_ONLY_KEY,
         ]);
-    const toggles = resolvePlatformToggles({ steamCheck, epicCheck, gogCheck, indieGalaCheck, primeGamingCheck });
+    const toggles = resolvePlatformToggles({ steamCheck, epicCheck, gogCheck, indieGalaCheck, primeGamingCheck, fabCheck, unityCheck });
     this.listOnlyThisRun = isListOnly(listOnly);
     // Asked before each store: switched on during the run (Epic's claims can
     // take minutes), list-only mode stops the claims still to come.
@@ -575,6 +594,10 @@ export const background = {
     const claimIndieGala = toggles.claimIndieGala && canReachIndieGala;
     const spinWheel = claimIndieGala && indieGalaWheelCheck === true && hasAccessFor("indieGalaWheelCheck", granted);
     const claimPrimeGaming = toggles.claimPrimeGaming && hasAccessFor("primeGamingCheck", granted);
+    const canReachFab = hasAccessFor("fabCheck", granted);
+    const claimFab = toggles.claimFab && canReachFab;
+    const canReachUnity = hasAccessFor("unityCheck", granted);
+    const claimUnity = toggles.claimUnity && canReachUnity;
     // A claim tab opened before its content script is registered would just
     // sit there unclaimed.
     await contentScriptSync;
@@ -604,6 +627,18 @@ export const background = {
     if (canReachIndieGala) {
       await this.runStoreCheck(
           Platforms.IndieGala, claimIndieGala, async () => this.getIndieGalaGamesList(claimIndieGala && await shouldClaim(), force), INDIEGALA_FREEBIES_URL
+      );
+    }
+    // Fab's API refuses a bare worker request (Cloudflare), so a failed fetch
+    // falls back to a store tab, whose page carries the session.
+    if (canReachFab) {
+      await this.runStoreCheck(
+          Platforms.Fab, claimFab, async () => this.getFabGamesList(claimFab && await shouldClaim(), force), FAB_LISTING_URL
+      );
+    }
+    if (canReachUnity) {
+      await this.runStoreCheck(
+          Platforms.Unity, claimUnity, async () => this.getUnityGamesList(claimUnity && await shouldClaim(), force), UNITY_TOP_FREE_URL
       );
     }
     try {
@@ -1099,6 +1134,10 @@ export const background = {
       const listed: FreeGame[] = Array.isArray(request.data?.freeGames) ? request.data.freeGames : [];
       const indieGalaListed = listed.filter((game) => game.platform === Platforms.IndieGala);
       if (indieGalaListed.length > 0) await this.storeIndieGalaList(indieGalaListed);
+      const fabListed = listed.filter((game) => game.platform === Platforms.Fab);
+      if (fabListed.length > 0) await this.storeFabList(fabListed);
+      const unityListed = listed.filter((game) => game.platform === Platforms.Unity);
+      if (unityListed.length > 0) await this.storeUnityList(unityListed);
       const steamListed = listed.filter((game) => game.platform === Platforms.Steam);
       const country = typeof request.data?.country === "string" ? request.data.country : null;
       const steamGames = steamListed.length > 0 ? await this.storeSteamPageList(steamListed, country) : [];
@@ -1112,13 +1151,23 @@ export const background = {
       // IndieGala's fallback listing tab sends every listed freebie: the same
       // records decide which still need a claim.
       const freebies = games.filter((game) => game.platform === Platforms.IndieGala);
+      const fabPending = games.filter((game) => game.platform === Platforms.Fab);
+      const unityPending = games.filter((game) => game.platform === Platforms.Unity);
       const steam = await this.withoutSkipped(Platforms.Steam, steamGames, await this.readSkipRules());
-      const others = [...steam, ...games.filter((game) => game.platform !== Platforms.IndieGala)];
+      const others = [...steam, ...games.filter((game) => game.platform !== Platforms.IndieGala && game.platform !== Platforms.Fab && game.platform !== Platforms.Unity)];
       if (freebies.length > 0) await this.claimIndieGalaFreebies(freebies);
+      if (fabPending.length > 0) await this.claimFabGames(fabPending);
+      if (unityPending.length > 0) await this.claimUnityAssets(unityPending);
       if (others.length > 0) await this.claimGames(others);
     } else if (request.action === "indieGalaClaimResult") {
       const report = parseClaimReport(request.data?.outcome);
       if (report) await this.recordIndieGalaClaimReport(report, sender?.url);
+    } else if (request.action === "fabClaimResult") {
+      const report = parseFabClaimOutcome(request.data?.outcome) ?? (request.data?.outcome === "manual" ? "manual" as const : null);
+      if (report) await this.recordFabClaimReport(report, sender?.url);
+    } else if (request.action === "unityClaimResult") {
+      const report = parseUnityClaimOutcome(request.data?.outcome);
+      if (report) await this.recordUnityClaimReport(report, sender?.url);
     } else if (request.action === "steamAddFreeLicense") {
       const subId = Number(request.data?.subId);
       const tabId = sender?.tab?.id;
@@ -1578,6 +1627,20 @@ export const background = {
         await this.stampClaimAttempt(STEAM_CLAIM_ATTEMPTS_KEY, game.link, now);
         return true;
       }
+      case Platforms.Fab: {
+        const uid = fabListingUid(game.link);
+        const claimed = (await getStorageItem<string[]>(FAB_CLAIMED_KEY)) ?? [];
+        if (uid === null || claimed.includes(uid)) return false;
+        await this.stampClaimAttempt(FAB_CLAIM_ATTEMPTS_KEY, game.link, now);
+        return true;
+      }
+      case Platforms.Unity: {
+        const id = unityAssetId(game.link);
+        const claimed = (await getStorageItem<string[]>(UNITY_CLAIMED_KEY)) ?? [];
+        if (id === null || claimed.includes(id)) return false;
+        await this.stampClaimAttempt(UNITY_CLAIM_ATTEMPTS_KEY, game.link, now);
+        return true;
+      }
     }
   },
 
@@ -1792,6 +1855,147 @@ export const background = {
   async storeIndieGalaList(listed: FreeGame[]) {
     await updateStorageItem<FreeGame[]>("indieGalaGames", async () =>
       withIndieGalaClaimStatus(listed, (await getStorageItem<string[]>(INDIEGALA_CLAIMED_KEY)) ?? []));
+  },
+
+  // Fab: the background fetch answers without the session's owned marks (the
+  // worker may lack the cookie), so a claim report is what marks "In Library".
+  async getFabGamesList(shouldClaim: boolean = true, force: boolean = false) {
+    const { games } = await fetchFabFreeContentBackground((input, init) => this.fetchStore(input, init));
+    await this.storeFabList(games);
+    if (shouldClaim && games.length > 0) await this.claimFabGames(games, force);
+  },
+
+  // Like IndieGala's freebies: the claimed record decides, attempts hold a day,
+  // signed out stops the tabs.
+  async claimFabGames(listed: FreeGame[], force: boolean = false) {
+    const isSignedOut = async () => (await getStorageItem<LoginState>(LOGIN_STATE_KEYS[Platforms.Fab])) === false;
+    const listedUids = new Set(listed.map((game) => fabListingUid(game.link)).filter((uid): uid is string => uid !== null));
+    // Pruned to what's still free, so the record can't grow forever.
+    const claimedUids = (await updateStorageItem<string[]>(FAB_CLAIMED_KEY, (stored) => {
+      const kept = stored?.filter((uid) => listedUids.has(uid));
+      return kept && kept.length !== stored?.length ? kept : stored;
+    })) ?? [];
+
+    if (!force && await isSignedOut()) {
+      await logActivity(`${Platforms.Fab}: signed out, so no claim tab opened`);
+      return;
+    }
+    const pending = listed.filter((game) => {
+      const uid = fabListingUid(game.link);
+      return uid !== null && !claimedUids.includes(uid);
+    });
+    const now = new Date();
+    let toClaim: FreeGame[] = [];
+    // Recorded before claiming, so even a run that dies mid-claim still
+    // counts as an attempt and can't turn into a reopen-every-run loop.
+    await updateStorageItem<ClaimAttempts>(FAB_CLAIM_ATTEMPTS_KEY, (stored) => {
+      const attempts = stored ?? {};
+      toClaim = force ? pending : excludeRecentlyAttempted(pending, attempts, now);
+      return updateClaimAttempts(attempts, toClaim, listed, now);
+    });
+    if (toClaim.length > 0) await this.claimGames(toClaim, async () => !(await isSignedOut()));
+  },
+
+  async storeFabList(listed: FreeGame[]) {
+    await updateStorageItem<FreeGame[]>("fabGames", async () =>
+      withFabClaimStatus(listed, (await getStorageItem<string[]>(FAB_CLAIMED_KEY)) ?? []));
+  },
+
+  // A "manual" outcome (the limited-time checkout needs the user) counts as
+  // done: finishing it once is the user's, and a daily reopen would only nag.
+  async recordFabClaimReport(report: FabClaimOutcome | "manual", url: string | undefined) {
+    const uid = fabListingUid(url);
+    if (!uid) return;
+    const page = pageAddress(url);
+    if (report === "claimed" || report === "already-claimed" || report === "manual") {
+      await updateStorageItem<string[]>(FAB_CLAIMED_KEY, (claimed) =>
+        claimed?.includes(uid) ? claimed : [...(claimed ?? []), uid]);
+      await updateStorageItem<FreeGame[]>("fabGames", (listed) => {
+        if (!listed) return listed;
+        const marked = withFabClaimStatus(listed, [uid]);
+        return marked.some((game, i) => game.claimed !== listed[i].claimed) ? marked : listed;
+      });
+      await logActivity(`${Platforms.Fab} claim ${page}: ${report === "manual" ? "listed for you to finish the checkout" : report === "claimed" ? "claimed" : "already in library"}`);
+      return;
+    }
+    if (report === "signed-out") {
+      await recordLoginState(Platforms.Fab, false);
+      await updateStorageItem<ClaimAttempts>(FAB_CLAIM_ATTEMPTS_KEY, () => ({}));
+      await logActivity(`${Platforms.Fab} claim ${page}: signed out, so not claimed`);
+      await this.showProblemBadge();
+      return;
+    }
+    const reason = report === "not-free" ? "Fab's API refused it (a -100% item its checkout handles)" : "failed";
+    await logActivity(`${Platforms.Fab} claim ${page}: ${reason}, tried again in a day`);
+  },
+
+  // Unity: the top-free page is read from the worker (the SSR HTML carries the
+  // cards); claims run through the mutation on a package page of its own.
+  async getUnityGamesList(shouldClaim: boolean = true, force: boolean = false) {
+    const games = await fetchUnityFreeAssets((input, init) => this.fetchStore(input, init));
+    await this.storeUnityList(games);
+    if (shouldClaim && games.length > 0) await this.claimUnityAssets(games, force);
+  },
+
+  async claimUnityAssets(listed: FreeGame[], force: boolean = false) {
+    const isSignedOut = async () => (await getStorageItem<LoginState>(LOGIN_STATE_KEYS[Platforms.Unity])) === false;
+    const listedIds = new Set(listed.map((game) => unityAssetId(game.link)).filter((id): id is string => id !== null));
+    const claimedIds = (await updateStorageItem<string[]>(UNITY_CLAIMED_KEY, (stored) => {
+      const kept = stored?.filter((id) => listedIds.has(id));
+      return kept && kept.length !== stored?.length ? kept : stored;
+    })) ?? [];
+
+    if (!force && await isSignedOut()) {
+      await logActivity(`${Platforms.Unity}: signed out, so no claim tab opened`);
+      return;
+    }
+    const pending = listed.filter((game) => {
+      const id = unityAssetId(game.link);
+      return id !== null && !claimedIds.includes(id);
+    });
+    const now = new Date();
+    let toClaim: FreeGame[] = [];
+    await updateStorageItem<ClaimAttempts>(UNITY_CLAIM_ATTEMPTS_KEY, (stored) => {
+      const attempts = stored ?? {};
+      toClaim = force ? pending : excludeRecentlyAttempted(pending, attempts, now);
+      return updateClaimAttempts(attempts, toClaim, listed, now);
+    });
+    if (toClaim.length > 0) await this.claimGames(toClaim, async () => !(await isSignedOut()));
+  },
+
+  async storeUnityList(listed: FreeGame[]) {
+    await updateStorageItem<FreeGame[]>("unityGames", async () => {
+      const claimed = new Set((await getStorageItem<string[]>(UNITY_CLAIMED_KEY)) ?? []);
+      return listed.map((game) => {
+        const id = unityAssetId(game.link);
+        return id !== null && claimed.has(id) ? {...game, claimed: true} : game;
+      });
+    });
+  },
+
+  async recordUnityClaimReport(report: UnityClaimOutcome, url: string | undefined) {
+    const id = unityAssetId(url);
+    if (!id) return;
+    const page = pageAddress(url);
+    if (report === "claimed" || report === "already-claimed") {
+      await updateStorageItem<string[]>(UNITY_CLAIMED_KEY, (claimed) =>
+        claimed?.includes(id) ? claimed : [...(claimed ?? []), id]);
+      await updateStorageItem<FreeGame[]>("unityGames", (listed) => {
+        if (!listed) return listed;
+        const marked = listed.map((game) => unityAssetId(game.link) === id ? {...game, claimed: true} : game);
+        return marked.some((game, i) => game.claimed !== listed[i].claimed) ? marked : listed;
+      });
+      await logActivity(`${Platforms.Unity} claim ${page}: ${report === "claimed" ? "claimed" : "already in library"}`);
+      return;
+    }
+    if (report === "signed-out") {
+      await recordLoginState(Platforms.Unity, false);
+      await updateStorageItem<ClaimAttempts>(UNITY_CLAIM_ATTEMPTS_KEY, () => ({}));
+      await logActivity(`${Platforms.Unity} claim ${page}: signed out, so not claimed`);
+      await this.showProblemBadge();
+      return;
+    }
+    await logActivity(`${Platforms.Unity} claim ${page}: failed, tried again in a day`);
   },
 
   // The freebie comes from the tab's address, which the browser supplies, not
@@ -2107,6 +2311,8 @@ export const background = {
     await setStorageItem("gogGames", []);
     await updateStorageItem<FreeGame[]>("indieGalaGames", () => []);
     await setStorageItem("primeGamingGames", []);
+    await setStorageItem("fabGames", []);
+    await setStorageItem("unityGames", []);
   },
 
   async setBadgeText(text: string) {

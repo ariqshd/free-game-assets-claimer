@@ -9,6 +9,8 @@ export const PLATFORM_ACCESS_TOGGLES: Partial<Record<Platforms, AccessToggle>> =
   [Platforms.GOG]: "gogCheck",
   [Platforms.IndieGala]: "indieGalaCheck",
   [Platforms.PrimeGaming]: "primeGamingCheck",
+  [Platforms.Fab]: "fabCheck",
+  [Platforms.Unity]: "unityCheck",
 };
 
 // Unset keys read as null (the popup never stores its defaults, and default parameters skip
@@ -19,9 +21,11 @@ export interface PlatformFlags {
   gogCheck?: boolean | null;
   indieGalaCheck?: boolean | null;
   primeGamingCheck?: boolean | null;
+  fabCheck?: boolean | null;
+  unityCheck?: boolean | null;
 }
 
-export const PLATFORM_FLAG_KEYS = ["steamCheck", "epicCheck", "gogCheck", "indieGalaCheck", "primeGamingCheck"] as const;
+export const PLATFORM_FLAG_KEYS = ["steamCheck", "epicCheck", "gogCheck", "indieGalaCheck", "primeGamingCheck", "fabCheck", "unityCheck"] as const;
 
 export function resolvePlatformToggles(flags: PlatformFlags): {
   claimSteam: boolean;
@@ -29,6 +33,8 @@ export function resolvePlatformToggles(flags: PlatformFlags): {
   claimGog: boolean;
   claimIndieGala: boolean;
   claimPrimeGaming: boolean;
+  claimFab: boolean;
+  claimUnity: boolean;
 } {
   return {
     claimSteam: flags.steamCheck !== false,
@@ -36,6 +42,8 @@ export function resolvePlatformToggles(flags: PlatformFlags): {
     claimGog: flags.gogCheck === true,
     claimIndieGala: flags.indieGalaCheck === true,
     claimPrimeGaming: flags.primeGamingCheck === true,
+    claimFab: flags.fabCheck === true,
+    claimUnity: flags.unityCheck === true,
   };
 }
 
@@ -47,6 +55,8 @@ export function switchedOnStores(flags: PlatformFlags): Record<Platforms, boolea
     [Platforms.GOG]: toggles.claimGog,
     [Platforms.IndieGala]: toggles.claimIndieGala,
     [Platforms.PrimeGaming]: toggles.claimPrimeGaming,
+    [Platforms.Fab]: toggles.claimFab,
+    [Platforms.Unity]: toggles.claimUnity,
   };
 }
 

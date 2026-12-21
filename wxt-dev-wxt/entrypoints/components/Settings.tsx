@@ -8,6 +8,8 @@ import EpicSettings from "@/entrypoints/components/settings/EpicSettings.tsx";
 import GogSettings from "@/entrypoints/components/settings/GogSettings.tsx";
 import IndieGalaSettings from "@/entrypoints/components/settings/IndieGalaSettings.tsx";
 import PrimeGamingSettings from "@/entrypoints/components/settings/PrimeGamingSettings.tsx";
+import FabSettings from "@/entrypoints/components/settings/FabSettings.tsx";
+import UnitySettings from "@/entrypoints/components/settings/UnitySettings.tsx";
 import SkipRulesSettings from "@/entrypoints/components/settings/SkipRulesSettings.tsx";
 import { ClaimFrequency } from "@/entrypoints/enums/claimFrequency.ts";
 import { MessageRequest } from "@/entrypoints/types/messageRequest.ts";
@@ -57,6 +59,8 @@ function Settings({ newGamesCount }: SettingsProps) {
                 <GogSettings/>
                 <IndieGalaSettings/>
                 <PrimeGamingSettings/>
+                <FabSettings/>
+                <UnitySettings/>
             </section>
 
             <SkipRulesSettings/>

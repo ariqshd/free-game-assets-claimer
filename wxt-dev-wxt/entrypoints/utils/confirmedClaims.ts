@@ -21,6 +21,8 @@ export const GAME_LIST_KEYS: Record<Platforms, string> = {
     [Platforms.GOG]: "gogGames",
     [Platforms.IndieGala]: "indieGalaGames",
     [Platforms.PrimeGaming]: "primeGamingGames",
+    [Platforms.Fab]: "fabGames",
+    [Platforms.Unity]: "unityGames",
 };
 
 export async function readListedGames(platforms: readonly Platforms[] = Object.values(Platforms)): Promise<FreeGame[]> {

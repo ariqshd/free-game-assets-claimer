@@ -7,7 +7,7 @@ import { ACCESS_GROUP_ORIGINS, type AccessGroup, LUNA_REGIONAL_HOSTS } from "./o
 
 type RegisteredContentScript = Browser.scripting.RegisteredContentScript;
 
-export type RuntimeScriptId = "gog" | "indiegala" | "indiegalaWheel" | "primegaming" | "microsoft" | "legacygames";
+export type RuntimeScriptId = "gog" | "indiegala" | "indiegalaWheel" | "primegaming" | "microsoft" | "legacygames" | "fab" | "unity";
 
 export type RuntimeContentScript = {
   group: AccessGroup;
@@ -50,6 +50,11 @@ export const RUNTIME_CONTENT_SCRIPTS: Readonly<Record<RuntimeScriptId, RuntimeCo
     runAt: "document_idle",
     allFrames: false,
   },
+  // Fab's /i/ API and its listing pages are same-origin on www.fab.com.
+  fab: { group: "fab", matches: ["https://www.fab.com/*"], runAt: "document_idle", allFrames: false },
+  // The claim runs from any assetstore.unity.com page: the GraphQL mutation only needs
+  // the site's _csrf cookie.
+  unity: { group: "unity", matches: ["https://assetstore.unity.com/*"], runAt: "document_idle", allFrames: false },
 };
 
 const RUNTIME_SCRIPT_IDS = Object.keys(RUNTIME_CONTENT_SCRIPTS) as RuntimeScriptId[];
