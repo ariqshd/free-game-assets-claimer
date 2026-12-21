@@ -1931,14 +1931,19 @@ export const background = {
   },
 
   // Unity: the top-free page is read from the worker (the SSR HTML carries the
-  // cards); claims run through the mutation on a package page of its own.
+  // cards, and its embedded state names the signed-in user); claims run through
+  // the mutation on a package page of its own.
   async getUnityGamesList(shouldClaim: boolean = true, force: boolean = false) {
-    const games = await fetchUnityFreeAssets((input, init) => this.fetchStore(input, init));
+    const { games, loginState } = await fetchUnityFreeAssets((input, init) => this.fetchStore(input, init));
+    // Only a signed-in worker answer counts: without the cookie it proves nothing.
+    if (loginState === true) await recordLoginState(Platforms.Unity, true);
     await logActivity(`${Platforms.Unity}: kept ${games.length} free assets`);
     await this.storeUnityList(games);
     if (shouldClaim && games.length > 0) await this.claimUnityAssets(games, force);
   },
 
+  // Unlike the other stores, "Claim now" does not bypass this gate: a signed-out
+  // claim tab lands on id.unity.com, where no script of ours runs, and stays open.
   async claimUnityAssets(listed: FreeGame[], force: boolean = false) {
     const isSignedOut = async () => (await getStorageItem<LoginState>(LOGIN_STATE_KEYS[Platforms.Unity])) === false;
     const listedIds = new Set(listed.map((game) => unityAssetId(game.link)).filter((id): id is string => id !== null));
@@ -1947,7 +1952,9 @@ export const background = {
       return kept && kept.length !== stored?.length ? kept : stored;
     })) ?? [];
 
-    if (!force && await isSignedOut()) {
+    if (await isSignedOut()) {
+      // Even "Claim now" stops here (see above): a signed-out claim tab would land
+      // on id.unity.com, where no script of ours runs, and never close.
       await logActivity(`${Platforms.Unity}: signed out, so no claim tab opened`);
       return;
     }

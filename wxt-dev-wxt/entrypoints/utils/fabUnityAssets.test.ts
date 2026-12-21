@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parse } from "node-html-parser";
 import { parseFreeBlade, readableFabOffer } from "@/entrypoints/utils/fabAssets.ts";
 import { parseUnityFreeCards, unityAssetId } from "@/entrypoints/utils/unityAssets.ts";
+import { readUnityLoginState } from "@/entrypoints/utils/loginState.ts";
 
 // Shapes read off the live stores (Dec 2026): Fab's blade is one JSON object whose
 // top-level isLimitedFreeContent flags the whole batch; Unity's top-free page still serves
@@ -78,6 +79,14 @@ describe("parseFreeBlade", () => {
     it("prefers the professional license among the free offers", () => {
         const listing = BLADE.tiles[0].listing;
         expect(readableFabOffer(listing.licenses[1])?.offerId).toBe("83243e152ccb4d4ebe2c6789eb483bee");
+    });
+});
+
+describe("readUnityLoginState", () => {
+    it("reads the page's embedded username", () => {
+        expect(readUnityLoginState('{"username":"someone","x":1}')).toBe(true);
+        expect(readUnityLoginState('{"username":"","x":1}')).toBe(false);
+        expect(readUnityLoginState("<html>no blob</html>")).toBeNull();
     });
 });
 

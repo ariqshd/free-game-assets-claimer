@@ -3,6 +3,7 @@ import { oncePerPageRun } from "@/entrypoints/utils/oncePerPageRun.ts";
 import { browser } from "wxt/browser";
 import { Platforms } from "@/entrypoints/enums/platforms.ts";
 import { closeCurrentTab, onClaimMessage } from "@/entrypoints/utils/contentMessaging.ts";
+import { detectAndRecordLoginState, recordLoginState } from "@/entrypoints/utils/loginState.ts";
 import {
     unityAddToDownload,
     unityAssetId,
@@ -23,6 +24,9 @@ export default defineContentScript({
         if (!oncePerPageRun('_myUnityContentScriptInjected' as keyof Window)) {
             return;
         }
+        // Any assetstore.unity.com page records the session, so a visit after signing
+        // in clears a stored "signed out". Not awaited, so it can't delay a claim.
+        void detectAndRecordLoginState(Platforms.Unity);
         onClaimMessage({ claimGames: claimCurrentAsset });
 
         // Runs on the /packages/package/{id} page the background opened.

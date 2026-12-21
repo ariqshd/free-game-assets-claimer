@@ -78,6 +78,15 @@ export function readPrimeGamingLoginState(doc: Document): LoginState {
 
 // No GOG: its session comes from /giveaway/status, which the GOG content script records
 // itself, so detectAndRecordLoginState stays a no-op on gog.com.
+// Unity: the storefront renders its signed-in state into the page's own JSON —
+// `"username":""` signed out, filled when signed in (top-free page, read Dec 2026).
+// Fab: its content script probes /i/users/me on every page, so neither DOM-sniffs here.
+export function readUnityLoginState(source: string): LoginState {
+    const match = /"username"\s*:\s*"([^"]*)"/.exec(source);
+    if (!match) return null;
+    return match[1].length > 0;
+}
+
 export function readLoginState(platform: Platforms, doc: Document): LoginState {
     switch (platform) {
         case Platforms.Epic:
@@ -88,6 +97,10 @@ export function readLoginState(platform: Platforms, doc: Document): LoginState {
             return readIndieGalaLoginState(doc);
         case Platforms.PrimeGaming:
             return readPrimeGamingLoginState(doc);
+        case Platforms.Unity: {
+            const source = doc.documentElement?.outerHTML ?? "";
+            return source ? readUnityLoginState(source) : null;
+        }
         default:
             return null;
     }

@@ -2,7 +2,7 @@ import { parse } from 'node-html-parser';
 import { assertStoreOk } from "@/entrypoints/utils/network.ts";
 import { FreeGame } from "@/entrypoints/types/freeGame.ts";
 import { Platforms } from "@/entrypoints/enums/platforms.ts";
-import { QueryRoot } from "@/entrypoints/utils/loginState.ts";
+import { LoginState, QueryRoot, readUnityLoginState } from "@/entrypoints/utils/loginState.ts";
 
 // Unity Asset Store protocol, reimplemented from the storefront's own GraphQL: claiming a
 // $0 asset is the addToDownload mutation with the readable _csrf cookie. No official API
@@ -122,12 +122,13 @@ export function parseUnityFreeCards(root: QueryRoot): UnityCard[] {
     return results;
 }
 
-// Background use: SSR HTML carries the cards.
-export async function fetchUnityFreeAssets(fetchImpl: typeof fetch = fetch): Promise<FreeGame[]> {
+// Background use: SSR HTML carries the cards. The page's embedded state names the
+// signed-in user, so a filled username from the worker's own fetch is proof of a session.
+export async function fetchUnityFreeAssets(fetchImpl: typeof fetch = fetch): Promise<{ games: FreeGame[]; loginState: LoginState }> {
     const response = assertStoreOk(await fetchImpl(UNITY_TOP_FREE_URL, { credentials: "include" }), "Unity's top-free page");
     const html = await response.text();
     const cards = parseUnityFreeCards(parse(html));
-    return cards.map((card) => card.game);
+    return { games: cards.map((card) => card.game), loginState: readUnityLoginState(html) };
 }
 
 // The _csrf cookie is the mutation's CSRF token (readable, HttpOnly not set on it).
