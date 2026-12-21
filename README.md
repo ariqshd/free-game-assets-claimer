@@ -9,6 +9,8 @@ A browser extension that claims free games from the Epic Games Store, Steam, GOG
 > - **Fab, limited-time free** (the rotating −100% batch): listed and opened for you, but the checkout frame inside Epic's payment page needs you to click through once; the claim is then marked done.
 > - **Unity, top free assets**: fully automatic — the storefront's `addToDownload` GraphQL mutation with your session's CSRF cookie.
 > Turn each on in Settings (they ask for the store's site access). Automation is against both stores' terms — use with your own account and at your own pace, same as the upstream extension's stance.
+>
+> **Rebuilding?** Chromium caches extension service-worker scripts in the profile and can keep running an old build even after `npm run build` + a browser restart. Wipe the cache before testing a new build: delete `~/.fgc-test/chrome-profile/Default/Service Worker` (Chrome closed), or reload the extension from `chrome://extensions`.
 
 [Chrome Web Store](https://chromewebstore.google.com/detail/free-game-claimer-for-ste/mndghaafpgiinfecbbbcppppiblmjepk?utm_source=epic-free-games-claim-readme) · [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/free-game-claime-steam-epic/?utm_source=epic-free-games-claim-readme)
 
