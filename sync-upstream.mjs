@@ -45,13 +45,20 @@ if (sh("git status --porcelain") !== "") {
     process.exit(1);
 }
 
-// GitHub-push tokens without the `workflow` scope refuse workflow files; this fork drops
-// upstream's CI on purpose. If a merge brings .github paths back, delete them again.
+// GitHub-push tokens without the `workflow` scope refuse workflow files; this fork carries
+// only checks.yml + its own sync workflow and drops the rest of upstream's CI. If a merge
+// brings .github paths back: checks.yml takes upstream's update, everything else stays deleted.
 const mergeStatus = quiet("git merge upstream/main --no-edit");
 const unmerged = sh("git diff --name-only --diff-filter=U").split("\n").filter(Boolean);
-const workflowConflicts = unmerged.filter((f) => f.startsWith(".github/"));
-for (const file of workflowConflicts) sh(`git rm -f "${file}"`);
-const remaining = unmerged.filter((f) => !workflowConflicts.includes(f));
+for (const file of unmerged) {
+    if (file.startsWith(".github/") && file.replace(/\\/g, "/").endsWith("checks.yml")) {
+        sh(`git checkout --theirs "${file}"`);
+        sh(`git add "${file}"`);
+    } else {
+        sh(`git rm -f "${file}"`);
+    }
+}
+const remaining = sh("git diff --name-only --diff-filter=U").split("\n").filter(Boolean);
 if (remaining.length > 0 || mergeStatus.status !== 0) {
     log("merge conflicts (workflow files were auto-deleted):");
     for (const file of remaining) console.log("  ", file);

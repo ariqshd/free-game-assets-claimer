@@ -1,0 +1,70 @@
+# Weekly upstream sync: merges spin311/epic-free-games-claim into this fork automatically.
+# Clean merge + green gates → pushed straight to main. Anything else → a PR for a human.
+# Run it on demand from the Actions tab ("Run workflow") or wait for Monday 04:30 UTC.
+name: Sync upstream
+
+on:
+  schedule:
+    - cron: "30 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: wxt-dev-wxt/package-lock.json
+
+      - name: Merge upstream/main
+        id: merge
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "sync-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/spin311/epic-free-games-claim.git
+          git fetch upstream main
+          BEHIND=$(git rev-list --count main..upstream/main)
+          echo "behind=$BEHIND" >> "$GITHUB_OUTPUT"
+          if [ "$BEHIND" = "0" ]; then
+            echo "Upstream has nothing new."
+            exit 0
+          fi
+          echo "Merging $BEHIND upstream commit(s)..."
+          if git merge --no-edit upstream/main; then
+            echo "merged=clean" >> "$GITHUB_OUTPUT"
+          else
+            git merge --abort
+            git checkout -b upstream-sync-conflicts
+            git push -f origin upstream-sync-conflicts
+            gh pr create --base main --head upstream-sync-conflicts \
+              --title "Upstream sync needs a human ($BEHIND commits, conflicts)" \
+              --body "The weekly auto-merge hit conflicts. Resolve locally with \`node sync-upstream.mjs\`, or merge this branch and fix in the PR." || true
+            echo "merged=conflicts" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Gates (type-check, tests, builds)
+        if: steps.merge.outputs.merged == 'clean'
+        run: |
+          cd wxt-dev-wxt
+          npm ci
+          npm run compile
+          npm test
+          npm run build
+          npm run build:firefox
+
+      - name: Push clean merge
+        if: steps.merge.outputs.merged == 'clean'
+        run: git push origin main
