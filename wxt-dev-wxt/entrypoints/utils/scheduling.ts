@@ -57,7 +57,8 @@ export function readClaimHour(value: unknown): number | null {
 // to the stores first. The wait lasts until firstClaimAt, or until any run
 // stamps lastOpened (e.g. "Claim now").
 export const FIRST_CLAIM_ALARM = "firstClaim";
-export const FIRST_CLAIM_DELAY_MINUTES = 30;
+// A test build (FGC_TEST_DEFAULTS=1) skips the first-claim wait entirely.
+export const FIRST_CLAIM_DELAY_MINUTES = process.env.FGC_TEST_DEFAULTS === "1" ? 0 : 30;
 export const FIRST_CLAIM_AT_KEY = "firstClaimAt";
 
 export function firstClaimTime(installedAt: Date): string {

@@ -43,6 +43,9 @@ import {isSteamAgeCheckPage, parseSteamAgeCheckOutcome, passAgeCheckInMainWorld,
 import {GOG_HOME_URL, fetchGiveaway} from "@/entrypoints/utils/gogGiveaway.ts";
 
 type GogClaimAttempt = { title: string; at: string };
+
+// Test builds (FGC_TEST_DEFAULTS=1) claim at every browser start instead of daily.
+const DEFAULT_FREQUENCY = process.env.FGC_TEST_DEFAULTS === "1" ? ClaimFrequency.BROWSER_START : ClaimFrequency.DAILY;
 import {markSteamOwned, parseSteamOwnedApps, STEAM_USERDATA_URL} from "@/entrypoints/utils/steamOwnership.ts";
 import {
   ClaimReport,
@@ -402,7 +405,7 @@ export const background = {
     const result = await getStorageItems(["active", "claimFrequency", "claimHour"]);
     if (!isActive(result?.active)) return;
 
-    const frequency = result.claimFrequency || ClaimFrequency.DAILY;
+    const frequency = result.claimFrequency || DEFAULT_FREQUENCY;
     await this.checkAndClaimIfDue(frequency, readClaimHour(result.claimHour));
   },
 
@@ -479,7 +482,7 @@ export const background = {
       return;
     }
 
-    const frequency = result.claimFrequency || ClaimFrequency.DAILY;
+    const frequency = result.claimFrequency || DEFAULT_FREQUENCY;
     
     if (frequency === ClaimFrequency.BROWSER_START) {
       try {

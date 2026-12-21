@@ -39,10 +39,12 @@ export default defineConfig({
   alias: {
     '@': '.',
   },
-  // Vite 7.2+ drops license comments when it minifies; keep them inline so the bundles still
-  // carry React's MIT notices.
+  // Vite define so the bundled code sees the test-defaults flag at build time.
   vite: () => ({
     esbuild: { legalComments: 'inline' },
+    define: {
+      'process.env.FGC_TEST_DEFAULTS': JSON.stringify(process.env.FGC_TEST_DEFAULTS ?? ''),
+    },
   }),
   manifest: {
     // localeParity.test.ts checks every catalog, including the name's 45-character limit on
@@ -85,6 +87,14 @@ export default defineConfig({
     // hook's contract is to edit the manifest it's handed, hence the assign.
     'build:manifestGenerated': (wxt, manifest) => {
       Object.assign(manifest, withOptionalHostAccess(manifest, wxt.config.manifestVersion, RUNTIME_CONTENT_SCRIPT_MATCHES));
+      // Test builds (FGC_TEST_DEFAULTS=1): grant the new stores' hosts at install so a
+      // fresh profile self-runs with no prompts. Release builds never set the flag.
+      if (process.env.FGC_TEST_DEFAULTS === '1') {
+        const keep = ['https://www.fab.com/*', 'https://assetstore.unity.com/*'];
+        manifest.host_permissions = [...new Set([...(manifest.host_permissions ?? []), ...keep])];
+        const optionalKey = wxt.config.manifestVersion === 3 ? 'optional_host_permissions' : 'optional_permissions';
+        manifest[optionalKey] = (manifest[optionalKey] ?? []).filter((origin: string) => !keep.includes(origin));
+      }
     },
   },
 });

@@ -27,6 +27,11 @@ export interface PlatformFlags {
 
 export const PLATFORM_FLAG_KEYS = ["steamCheck", "epicCheck", "gogCheck", "indieGalaCheck", "primeGamingCheck", "fabCheck", "unityCheck"] as const;
 
+// Test builds (FGC_TEST_DEFAULTS=1, the MODE=capture pattern): both new stores on by
+// default and claims at every browser start, so a Zen/Firefox profile self-runs without
+// popup interaction. Never shipped in a release build.
+const TEST_DEFAULTS = process.env.FGC_TEST_DEFAULTS === "1";
+
 export function resolvePlatformToggles(flags: PlatformFlags): {
   claimSteam: boolean;
   claimEpic: boolean;
@@ -42,8 +47,8 @@ export function resolvePlatformToggles(flags: PlatformFlags): {
     claimGog: flags.gogCheck === true,
     claimIndieGala: flags.indieGalaCheck === true,
     claimPrimeGaming: flags.primeGamingCheck === true,
-    claimFab: flags.fabCheck === true,
-    claimUnity: flags.unityCheck === true,
+    claimFab: flags.fabCheck === true || (flags.fabCheck == null && TEST_DEFAULTS),
+    claimUnity: flags.unityCheck === true || (flags.unityCheck == null && TEST_DEFAULTS),
   };
 }
 
