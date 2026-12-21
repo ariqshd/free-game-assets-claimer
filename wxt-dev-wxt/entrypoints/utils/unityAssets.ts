@@ -35,7 +35,7 @@ function hasExactText(card: QueryRoot, expected: string): boolean {
     const target = expected.toLowerCase();
     const leaves = (card as unknown as { querySelectorAll(selector: string): QueryRoot[] }).querySelectorAll("*");
     for (const leaf of leaves) {
-        // Element children only: a leaf card title with its own text node reads.
+        // Element children only: a leaf with just its text (a price or status label) reads.
         const children = (leaf as unknown as { children?: unknown[] }).children ?? [];
         if (children.length === 0 && ownText(leaf as ReturnType<QueryRoot["querySelector"]>).toLowerCase() === target) return true;
     }
@@ -46,53 +46,68 @@ function hasExactAny(card: QueryRoot, expected: readonly string[]): boolean {
     return expected.some((text) => hasExactText(card, text));
 }
 
-const OWNED_LABELS = ["you own this asset", "purchased", "purchased seat(s)"];
+const OWNED_LABELS = ["you own this asset", "purchased", "purchased seat(s)", "open in unity"];
 
-// One listing card: the product link inside it is the identity.
+// One listing card: the product link inside it is the identity. The storefront serves two
+// generations of markup — the new one marks cards with data-test hooks, the legacy one
+// (top-free included) is hashed classes with "FREE" / "Add to My Assets" as text — so the
+// card is found from the link itself: its largest ancestor that still holds exactly one
+// package id.
 export type UnityCard = {
     id: string;
     title: string;
     game: FreeGame;
 };
 
-function cardsOf(root: QueryRoot): QueryRoot[] {
+function packageLinksOf(root: QueryRoot): { link: QueryRoot; href: string; id: string }[] {
     const links = (root as unknown as { querySelectorAll(selector: string): QueryRoot[] })
-        .querySelectorAll('a[data-test="product-card-name"][href*="/packages/"]');
-    const cards: QueryRoot[] = [];
-    const seen = new Set<QueryRoot>();
+        .querySelectorAll('a[href*="/packages/"]');
+    const results: { link: QueryRoot; href: string; id: string }[] = [];
     for (const link of links) {
-        const closest = (link as unknown as { closest?(selector: string): QueryRoot | null }).closest?.("li");
-        const card = closest ?? link;
-        if (!seen.has(card)) {
-            seen.add(card);
-            cards.push(card);
-        }
+        const href = (link as unknown as { getAttribute(name: string): string | null }).getAttribute("href") ?? "";
+        const id = unityAssetId(href);
+        if (id) results.push({ link, href, id });
     }
-    return cards;
+    return results;
 }
+
+function distinctPackageIds(node: QueryRoot): number {
+    return new Set(packageLinksOf(node).map((entry) => entry.id)).size;
+}
+
+// Walks up while the ancestor holds only this card's package id; the first ancestor with a
+// second id is the grid around the cards.
+function cardOf(link: QueryRoot): QueryRoot {
+    let card = link;
+    for (;;) {
+        const parent = (card as unknown as { parentNode?: QueryRoot | null }).parentNode;
+        if (!parent || distinctPackageIds(parent) > 1) return card;
+        card = parent;
+    }
+}
+
 
 export function parseUnityFreeCards(root: QueryRoot): UnityCard[] {
     const results: UnityCard[] = [];
-    for (const card of cardsOf(root)) {
-        // Only a card whose whole price reads "Free" counts; a substring check would take
-        // "Free shipping" style noise with it.
+    const seenIds = new Set<string>();
+    for (const { link, id } of packageLinksOf(root)) {
+        if (seenIds.has(id)) continue;
+        seenIds.add(id);
+
+        const card = cardOf(link);
+        // Only a card whose own price label reads Free counts; a title like "Free Camera"
+        // must not slip through, and neither must a paid one.
         if (!hasExactText(card, "free")) continue;
         if (hasExactAny(card, OWNED_LABELS)) continue;
 
-        const links = (card as unknown as { querySelectorAll(selector: string): QueryRoot[] })
-            .querySelectorAll('a[href*="/packages/"]');
-        let id: string | null = null;
-        let title = "";
-        for (const link of links) {
-            const href = (link as unknown as { getAttribute(name: string): string | null }).getAttribute("href") ?? "";
-            id = unityAssetId(href);
-            if (id) {
-                title = title || ownText(link);
-                break;
-            }
-        }
-        if (!id) continue;
-        if (!title) title = ownText(card.querySelector('a[data-test="product-card-name"]')) || `Unity asset ${id}`;
+        const titleLink = packageLinksOf(card)
+            .map((entry) => entry.link)
+            .find((candidate) => {
+                const label = (candidate as unknown as { getAttribute(name: string): string | null }).getAttribute("aria-label");
+                return (label && label.trim()) || ownText(candidate);
+            });
+        const label = titleLink ? (titleLink as unknown as { getAttribute(name: string): string | null }).getAttribute("aria-label") : null;
+        const title = (label && label.trim()) || (titleLink ? ownText(titleLink) : "") || `Unity asset ${id}`;
         results.push({
             id,
             title,

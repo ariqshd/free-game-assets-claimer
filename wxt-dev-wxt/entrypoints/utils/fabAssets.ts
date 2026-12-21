@@ -90,16 +90,17 @@ export function listingToGame(listing: FabListing, offer: { offerId: string; isP
     };
 }
 
-// The blade answers the current limited-time batch. `isLimitedFreeContent` is the gate: a
-// listing is only limited-time when Fab itself says so.
+// The blade answers the current limited-time batch. `isLimitedFreeContent` is the blade's own
+// top-level flag: the whole answer is the limited-time batch (verified live, Dec 2026), so
+// its tiles all count once the flag is set.
 export function parseFreeBlade(body: unknown): { listing: FabListing; offer: NonNullable<ReturnType<typeof readableFabOffer>> }[] {
     if (typeof body !== "object" || body === null) return [];
+    if ((body as { isLimitedFreeContent?: unknown }).isLimitedFreeContent !== true) return [];
     const tiles = (body as { tiles?: unknown }).tiles;
     if (!Array.isArray(tiles)) return [];
     const results: { listing: FabListing; offer: NonNullable<ReturnType<typeof readableFabOffer>> }[] = [];
     for (const tile of tiles) {
         if (typeof tile !== "object" || tile === null) continue;
-        if ((tile as { isLimitedFreeContent?: unknown }).isLimitedFreeContent !== true) continue;
         const listing = (tile as { listing?: unknown }).listing;
         if (typeof listing !== "object" || listing === null) continue;
         const offer = fabOfferToUse((listing as FabListing).licenses);

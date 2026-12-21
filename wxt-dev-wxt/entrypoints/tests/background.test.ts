@@ -1408,6 +1408,8 @@ describe('manual claim', () => {
     runner.getGogGamesList = async () => {};
     runner.checkIndieGalaWheel = async () => {};
     runner.getIndieGalaGamesList = async () => {};
+    runner.getFabGamesList = async () => {};
+    runner.getUnityGamesList = async () => {};
     const primeArgs: [boolean, boolean][] = [];
     runner.checkPrimeGaming = async (shouldCheck: boolean, force: boolean) => { primeArgs.push([shouldCheck, force]); };
 
@@ -1426,6 +1428,8 @@ describe('manual claim', () => {
     runner.checkIndieGalaWheel = async () => {};
     runner.getIndieGalaGamesList = async () => {};
     runner.checkPrimeGaming = async () => {};
+    runner.getFabGamesList = async () => {};
+    runner.getUnityGamesList = async () => {};
 
     await runner.runFreeGamesChecks(true);
     await runner.runFreeGamesChecks();
@@ -1441,6 +1445,8 @@ describe('manual claim', () => {
     runner.checkIndieGalaWheel = async () => {};
     runner.getIndieGalaGamesList = async () => {};
     runner.checkPrimeGaming = async () => {};
+    runner.getFabGamesList = async () => {};
+    runner.getUnityGamesList = async () => {};
     const gogArgs: boolean[] = [];
     runner.checkGog = async (force: boolean) => { gogArgs.push(force); };
 
@@ -2882,6 +2888,8 @@ describe('Steam claim retries', () => {
     const runner = Object.create(background);
     runner.getEpicGamesList = vi.fn(async () => {});
     runner.getSteamGamesList = vi.fn(async () => {});
+    runner.getFabGamesList = vi.fn(async () => {});
+    runner.getUnityGamesList = vi.fn(async () => {});
     runner.readGrantedAccess = async () => new Set();
     await setStorageItem('steamCheck', true);
     await setStorageItem('epicCheck', false);
@@ -3168,6 +3176,8 @@ describe('optional host access', () => {
     const runner = Object.create(background);
     runner.getEpicGamesList = async () => {};
     runner.getSteamGamesList = async () => {};
+    runner.getFabGamesList = async () => {};
+    runner.getUnityGamesList = async () => {};
     const calls: Record<string, unknown[]> = { gog: [], wheel: [], indieGala: [], prime: [] };
     runner.getGogGamesList = async (shouldClaim: boolean) => { calls.gog.push(shouldClaim); };
     runner.checkIndieGalaWheel = async (shouldSpin: boolean) => { calls.wheel.push(shouldSpin); };
