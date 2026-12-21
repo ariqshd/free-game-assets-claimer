@@ -1860,7 +1860,8 @@ export const background = {
   // Fab: the background fetch answers without the session's owned marks (the
   // worker may lack the cookie), so a claim report is what marks "In Library".
   async getFabGamesList(shouldClaim: boolean = true, force: boolean = false) {
-    const { games } = await fetchFabFreeContentBackground((input, init) => this.fetchStore(input, init));
+    const { games, bladeTiles, searchResults } = await fetchFabFreeContentBackground((input, init) => this.fetchStore(input, init));
+    await logActivity(`${Platforms.Fab}: blade ${bladeTiles} tiles, search ${searchResults} results, kept ${games.length} free`);
     await this.storeFabList(games);
     if (shouldClaim && games.length > 0) await this.claimFabGames(games, force);
   },
@@ -1933,6 +1934,7 @@ export const background = {
   // cards); claims run through the mutation on a package page of its own.
   async getUnityGamesList(shouldClaim: boolean = true, force: boolean = false) {
     const games = await fetchUnityFreeAssets((input, init) => this.fetchStore(input, init));
+    await logActivity(`${Platforms.Unity}: kept ${games.length} free assets`);
     await this.storeUnityList(games);
     if (shouldClaim && games.length > 0) await this.claimUnityAssets(games, force);
   },

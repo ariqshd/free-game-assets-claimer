@@ -315,19 +315,41 @@ async function readFabCookie(): Promise<string> {
 
 // Background use: the same listing without the page's cookie jar. A Cloudflare refusal
 // throws and the run falls back to a tab.
-export async function fetchFabFreeContentBackground(fetchImpl: typeof fetch = fetch): Promise<FabFreeContent> {
+export async function fetchFabFreeContentBackground(fetchImpl: typeof fetch = fetch): Promise<FabFreeContent & { bladeTiles: number; searchResults: number }> {
     const bladeResponse = await fetchImpl(`${FAB_ORIGIN}/i/blades/free_content_blade`, {
         credentials: "include",
         headers: { Accept: "application/json" },
     });
     const blade = (await assertStoreOk(bladeResponse, "Fab's free-content blade").json().catch(() => null)) as unknown;
+    const bladeParsed = parseFreeBlade(blade);
     const games: FreeGame[] = [];
     const offers: Record<string, { offerId: string; isPermanent: boolean }> = {};
-    for (const { listing, offer } of parseFreeBlade(blade)) {
+    for (const { listing, offer } of bladeParsed) {
         const game = listingToGame(listing, offer);
         if (!game || typeof listing.uid !== "string") continue;
         games.push(game);
         offers[listing.uid] = { offerId: offer.offerId, isPermanent: offer.isPermanent };
     }
-    return { games, offers, loginState: null };
+
+    let searchResults = 0;
+    const searchResponse = await fetchImpl(`${FAB_ORIGIN}/i/listings/search?is_free=1&sort_by=-createdAt`, {
+        credentials: "include",
+        headers: { Accept: "application/json" },
+    });
+    if (searchResponse.ok) {
+        const search = parseFreeSearchPage(await searchResponse.json().catch(() => null));
+        searchResults = search.listings.length;
+        const seen = new Set(games.map((game) => fabListingUid(game.link)));
+        for (const listing of search.listings) {
+            const uid = listing.uid;
+            if (!uid || seen.has(uid)) continue;
+            const offer = fabOfferToUse(listing.licenses);
+            if (!offer || !offer.isPermanent) continue;
+            const game = listingToGame(listing, offer);
+            if (!game) continue;
+            games.push(game);
+            offers[uid] = { offerId: offer.offerId, isPermanent: offer.isPermanent };
+        }
+    }
+    return { games, offers, loginState: null, bladeTiles: bladeParsed.length, searchResults };
 }
