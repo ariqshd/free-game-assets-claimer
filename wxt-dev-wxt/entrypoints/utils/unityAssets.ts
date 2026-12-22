@@ -131,6 +131,36 @@ export async function fetchUnityFreeAssets(fetchImpl: typeof fetch = fetch): Pro
     return { games: cards.map((card) => card.game), loginState: readUnityLoginState(html) };
 }
 
+// The definitive sign-in probe: the My Assets query only answers a session (the anonymous
+// POST is rejected with a csrf/auth error — verified live, Dec 2026). The CSRF token comes
+// from the page's cookie, so this runs in the store page's context, not the worker's.
+export async function unityProbeLogin(csrfToken: string | null, fetchImpl: typeof fetch = fetch): Promise<LoginState> {
+    if (!csrfToken) return null;
+    try {
+        const response = await fetchImpl(UNITY_GRAPHQL_URL, {
+            method: "POST",
+            credentials: "include",
+            headers: {
+                "content-type": "application/json",
+                "x-csrf-token": csrfToken,
+                "x-requested-with": "XMLHttpRequest",
+                accept: "application/json",
+            },
+            body: JSON.stringify({ query: "query { searchMyAssets(page: 1, pageSize: 1) { total } }", variables: {} }),
+        });
+        if (response.status === 401 || response.status === 403) return false;
+        if (!response.ok) return null;
+        const body = (await response.json().catch(() => null)) as
+            { data?: { searchMyAssets?: { total?: unknown } }; errors?: { message?: string }[] } | null;
+        if (body?.data?.searchMyAssets && typeof body.data.searchMyAssets.total === "number") return true;
+        const message = String(body?.errors?.[0]?.message ?? "");
+        if (/login|auth/i.test(message)) return false;
+        return null;
+    } catch {
+        return null;
+    }
+}
+
 // The _csrf cookie is the mutation's CSRF token (readable, HttpOnly not set on it).
 export function unityCsrfToken(cookie: string): string | null {
     const match = /(?:^|;\s*)_csrf=([^;]*)/.exec(cookie);

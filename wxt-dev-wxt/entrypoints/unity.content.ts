@@ -3,12 +3,13 @@ import { oncePerPageRun } from "@/entrypoints/utils/oncePerPageRun.ts";
 import { browser } from "wxt/browser";
 import { Platforms } from "@/entrypoints/enums/platforms.ts";
 import { closeCurrentTab, onClaimMessage } from "@/entrypoints/utils/contentMessaging.ts";
-import { detectAndRecordLoginState, recordLoginState } from "@/entrypoints/utils/loginState.ts";
+import { recordLoginState } from "@/entrypoints/utils/loginState.ts";
 import {
     unityAddToDownload,
     unityAssetId,
     UnityClaimOutcome,
     unityCsrfToken,
+    unityProbeLogin,
 } from "@/entrypoints/utils/unityAssets.ts";
 import { runtimeContentScriptOptions } from "@/entrypoints/utils/runtimeContentScripts.ts";
 import { waitForPageLoad } from "@/entrypoints/utils/helpers.ts";
@@ -24,9 +25,13 @@ export default defineContentScript({
         if (!oncePerPageRun('_myUnityContentScriptInjected' as keyof Window)) {
             return;
         }
-        // Any assetstore.unity.com page records the session, so a visit after signing
-        // in clears a stored "signed out". Not awaited, so it can't delay a claim.
-        void detectAndRecordLoginState(Platforms.Unity);
+        // Any assetstore.unity.com page records the session via the My Assets probe, so a
+        // visit after signing in clears a stored "signed out". Not awaited, so it can't
+        // delay a claim.
+        void (async () => {
+            const state = await unityProbeLogin(unityCsrfToken(document.cookie));
+            if (state !== null) await recordLoginState(Platforms.Unity, state);
+        })();
         onClaimMessage({ claimGames: claimCurrentAsset });
 
         // Runs on the /packages/package/{id} page the background opened.
